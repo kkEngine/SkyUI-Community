@@ -213,6 +213,10 @@ class Map.MapMarker extends gfx.controls.Button
    }
    function MarkerClick()
    {
+      if(_root.WorldMap.nirnlabMarkers.onMarkerClick(this.index))
+      {
+         return undefined;
+      }
       gfx.io.GameDelegate.call("MarkerClick",[this.index]);
    }
 }

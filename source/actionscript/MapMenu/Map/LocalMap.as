@@ -78,6 +78,10 @@ class Map.LocalMap extends MovieClip
    }
    function showLocationFinder()
    {
+      if(!this.findLocAvailable)
+      {
+         return undefined;
+      }
       if(this._state == Map.LocalMap.STATE_LOCALMAP)
       {
          this.setState(Map.LocalMap.STATE_FINDLOCATION);
