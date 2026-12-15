@@ -5,10 +5,10 @@
 // The view asks the game for every change and shows only what the game sends back (NirnLabPlugin,
 // MapMarkersController). The protocol:
 //
-// View -> game, GameDelegate calls. The answer to an Open* or PlaceDraft call arrives before the call returns.
-//   NirnLab_Map_OpenLocation(index)                  SkyUI marker clip index -> showCard
-//   NirnLab_Map_OpenMarker(id)                       player marker id -> showCard
-//   NirnLab_Map_PlaceDraft(x, y)                     stage point -> draft pin, then showCard
+// View -> game, GameDelegate calls. An Open* or PlaceDraft call is answered with the card, or not at all.
+//   NirnLab_Map_OpenLocation(index)                  SkyUI marker clip index -> card
+//   NirnLab_Map_OpenMarker(id)                       player marker id -> card
+//   NirnLab_Map_PlaceDraft(x, y)                     stage point -> SetPins with the draft pin, then the card
 //   NirnLab_Map_CancelDraft()                        the new marker's card closed
 //   NirnLab_Map_CreateMarker(request, name, comment) from the draft
 //   NirnLab_Map_AddComment(request, key, text)
@@ -17,7 +17,6 @@
 // Requests carry the view's request id; each is answered once with onRequestDone or onRequestFailed.
 //
 // Game -> view, GameDelegate callbacks:
-//   NirnLab_Map_ShowCard(card)                     {kind, key, title, location, discovered, faction, canDelete, comments}
 //   NirnLab_Map_SetComments(key, comments)         a marker's comments changed
 //   NirnLab_Map_RequestDone(request, result)       {card} created, {removed: true} deleted, {} comment added
 //   NirnLab_Map_RequestFailed(request, reason)     enterName, enterComment, nameTooLong, commentTooLong, rejected, unavailable
@@ -27,8 +26,9 @@
 // Direct calls to _root.WorldMap.nirnlabMarkers have return values. initializeView(config) confirms setup
 // ({maxNameLength, maxCommentLength, locationFinder, language}); wheel(delta) and cancel() report consumed input.
 //
+// A card is {kind, key, title, location, discovered, faction, canDelete, comments};
 // kind is "location" (key: form key, title: marker name, location: SkyUI clip index, discovered, faction:
-// "stormcloaks", "imperial", "contested" or none), "user" (key: player marker id, title: marker name) or
+// Map.MapMarker.FACTION_*), "user" (key: player marker id, title: marker name) or
 // "new" (key: world space); comments: [{id, author, text, time}], oldest first.
 class nirnlab.map.MapMarkers
 {
@@ -59,7 +59,6 @@ class nirnlab.map.MapMarkers
 	{
 		this._menu = a_menu;
 		this._factionStates = [];
-		gfx.io.GameDelegate.addCallBack("NirnLab_Map_ShowCard", this, "showCard");
 		gfx.io.GameDelegate.addCallBack("NirnLab_Map_SetComments", this, "setComments");
 		gfx.io.GameDelegate.addCallBack("NirnLab_Map_RequestDone", this, "onRequestDone");
 		gfx.io.GameDelegate.addCallBack("NirnLab_Map_RequestFailed", this, "onRequestFailed");
@@ -87,11 +86,6 @@ class nirnlab.map.MapMarkers
 		if (this._factionStates.length != 0)
 			this.setFactionStates([]);
 		return true;
-	}
-
-	public function showCard(a_card: Object)
-	{
-		this._card.showCard(a_card);
 	}
 
 	public function setComments(a_key: String, a_comments: Array)
@@ -205,9 +199,10 @@ class nirnlab.map.MapMarkers
 		return _root.locationFinderFader != undefined && (state == undefined || state == 0);
 	}
 
-	public static function callGame(a_method: String, a_args: Array)
+	// a_scope[a_callBack] gets the game's answer, if any, before the call returns.
+	public static function callGame(a_method: String, a_args: Array, a_scope: Object, a_callBack: String)
 	{
-		gfx.io.GameDelegate.call(a_method, a_args);
+		gfx.io.GameDelegate.call(a_method, a_args, a_scope, a_callBack);
 	}
 
   /* PRIVATE FUNCTIONS */

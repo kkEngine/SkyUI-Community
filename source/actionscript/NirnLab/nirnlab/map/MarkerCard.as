@@ -18,7 +18,7 @@ class nirnlab.map.MarkerCard
 	private static var USER = "user";
 	private static var NEW = "new";
 
-	// Request failures and location factions the game reports, and their texts.
+	// Request failures the game reports, and their texts.
 	private static var REASONS = {
 		enterName: "$NirnLab_MarkerEnterName",
 		enterComment: "$NirnLab_MarkerEnterComment",
@@ -27,11 +27,14 @@ class nirnlab.map.MarkerCard
 		rejected: "$NirnLab_MarkerRejected",
 		unavailable: "$NirnLab_MarkerUnavailable"
 	};
-	private static var FACTIONS = {
-		stormcloaks: "$NirnLab_MarkerStormcloaks",
-		imperial: "$NirnLab_MarkerImperial",
-		contested: "$NirnLab_MarkerContested"
-	};
+	// Text of each faction state (Map.MapMarker.FACTION_*); neutral has none.
+	private static var FACTIONS = [
+		undefined,
+		"$NirnLab_MarkerStormcloaks",
+		"$NirnLab_MarkerImperial",
+		"$NirnLab_MarkerContested",
+		"$NirnLab_MarkerContested"
+	];
 
   /* PRIVATE VARIABLES */
 
@@ -119,7 +122,7 @@ class nirnlab.map.MarkerCard
 	public function openLocation(a_index: Number)
 	{
 		if (!this.showsLocation(a_index))
-			nirnlab.map.MapMarkers.callGame("NirnLab_Map_OpenLocation", [a_index]);
+			nirnlab.map.MapMarkers.callGame("NirnLab_Map_OpenLocation", [a_index], this, "showCard");
 		return this.showsLocation(a_index);
 	}
 
@@ -132,14 +135,14 @@ class nirnlab.map.MarkerCard
 	public function openMarker(a_id: String)
 	{
 		if (this._kind != nirnlab.map.MarkerCard.USER || this._key != a_id)
-			nirnlab.map.MapMarkers.callGame("NirnLab_Map_OpenMarker", [a_id]);
+			nirnlab.map.MapMarkers.callGame("NirnLab_Map_OpenMarker", [a_id], this, "showCard");
 		return this._kind == nirnlab.map.MarkerCard.USER && this._key == a_id;
 	}
 
 	// Asks the game to start a new marker under a stage point.
 	public function placeDraft(a_x: Number, a_y: Number)
 	{
-		nirnlab.map.MapMarkers.callGame("NirnLab_Map_PlaceDraft", [a_x, a_y]);
+		nirnlab.map.MapMarkers.callGame("NirnLab_Map_PlaceDraft", [a_x, a_y], this, "showCard");
 	}
 
 	public function isOpen()
