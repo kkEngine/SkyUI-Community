@@ -1,6 +1,5 @@
 // The player's markers on the world map, and the one being placed. The game sends the markers of the shown
-// world space with MapMarkers.setMarkers and writes their stage positions into the positions array every frame,
-// then calls MapMarkers.refreshMarkers, the way it feeds MapMenu.MarkerData and RefreshMarkers.
+// world space with SetPins and their stage positions each frame with RefreshPins.
 class nirnlab.map.MarkerPins
 {
   /* CONSTANTS */
@@ -8,9 +7,6 @@ class nirnlab.map.MarkerPins
 	private static var PIN_HIT_RADIUS = 14;
 
   /* PUBLIC VARIABLES */
-
-	// [shown, x, y] per pin in setMarkers order, then the draft. The array object stays: the game holds its path.
-	public var positions: Array;
 
 	// Called after setMarkers.
 	public var onMarkersChanged: Function;
@@ -26,7 +22,6 @@ class nirnlab.map.MarkerPins
 	public function MarkerPins(a_parent: MovieClip)
 	{
 		this._clip = a_parent.createEmptyMovieClip("NirnLabMarkerPins", a_parent.getNextHighestDepth());
-		this.positions = [];
 		this._pins = [];
 	}
 
@@ -53,16 +48,16 @@ class nirnlab.map.MarkerPins
 		if (a_hasDraft)
 			this._draft = this.createPin("Draft", 0, 0xEEE9DC, 70);
 
-		this.positions.length = (this._pins.length + (a_hasDraft ? 1 : 0)) * 3;
 		this.onMarkersChanged();
 	}
 
-	public function refresh()
+	// [shown, x, y] per pin in setMarkers order, then the draft.
+	public function refresh(a_positions: Array)
 	{
 		for (var i: Number = 0; i < this._pins.length; i++)
-			this.place(this._pins[i], i * 3);
+			this.place(this._pins[i], a_positions, i * 3);
 		if (this._draft != undefined)
-			this.place(this._draft, this._pins.length * 3);
+			this.place(this._draft, a_positions, this._pins.length * 3);
 	}
 
 	public function hasMarker(a_id: String)
@@ -105,12 +100,12 @@ class nirnlab.map.MarkerPins
 
   /* PRIVATE FUNCTIONS */
 
-	private function place(a_pin: MovieClip, a_offset: Number)
+	private function place(a_pin: MovieClip, a_positions: Array, a_offset: Number)
 	{
-		a_pin._visible = this.positions[a_offset] != 0;
+		a_pin._visible = a_positions[a_offset] == 1;
 		if (a_pin._visible) {
-			a_pin._x = this.positions[a_offset + 1];
-			a_pin._y = this.positions[a_offset + 2];
+			a_pin._x = a_positions[a_offset + 1];
+			a_pin._y = a_positions[a_offset + 2];
 		}
 	}
 

@@ -1,6 +1,6 @@
 // NirnLab's markers on the SkyUI world map: the player's pins, the marker card with its comment feed, and what a
 // press on the map means for them. A press on a pin or a location opens its card, a press on empty ground starts
-// a new marker there. The view stays off until the game calls init, so the map works as before without NirnLab.
+// a new marker there. The view stays off until the game calls initializeView.
 //
 // The view asks the game for every change and shows only what the game sends back (NirnLabPlugin,
 // MapMarkersController). The protocol:
@@ -16,16 +16,16 @@
 //   NirnLab_Map_TextInput(focused)                   a card field took or lost the keyboard
 // Requests carry the view's request id; each is answered once with onRequestDone or onRequestFailed.
 //
-// Game -> view, methods of _root.WorldMap.nirnlabMarkers:
-//   init(config)                      {maxNameLength, maxCommentLength, locationFinder, language}; locationFinder
-//                                     false takes SkyUI's Find Location out of the map; language: sLanguage:General
-//   showCard(card)                    {kind, key, title, location, discovered, faction, canDelete, comments}
-//   setComments(key, comments)        a marker's comments changed
-//   onRequestDone(request, result)    {card} created, {removed: true} deleted, {} comment added
-//   onRequestFailed(request, reason)  enterName, enterComment, nameTooLong, commentTooLong, rejected, unavailable
-//   setMarkers(markers, draft)        player markers of the shown world space: [{id, name}]; draft: a pin is placed
-//   markerPositions, refreshMarkers() [shown, x, y] per marker, then the draft, written every frame
-//   wheel(delta), cancel()            input the map does not pass to its movie; true if the view took it
+// Game -> view, GameDelegate callbacks:
+//   NirnLab_Map_ShowCard(card)                     {kind, key, title, location, discovered, faction, canDelete, comments}
+//   NirnLab_Map_SetComments(key, comments)         a marker's comments changed
+//   NirnLab_Map_RequestDone(request, result)       {card} created, {removed: true} deleted, {} comment added
+//   NirnLab_Map_RequestFailed(request, reason)     enterName, enterComment, nameTooLong, commentTooLong, rejected, unavailable
+//   NirnLab_Map_SetPins(markers, draft)             [{id, name}] for the current world space, plus the draft flag
+//   NirnLab_Map_RefreshPins(positions)              flat [shown, x, y] tuples per pin, then the draft
+//   NirnLab_Map_SetFactionStates(states)            flat [index, state] pairs for the tinted location markers
+// Direct calls to _root.WorldMap.nirnlabMarkers have return values. initializeView(config) confirms setup
+// ({maxNameLength, maxCommentLength, locationFinder, language}); wheel(delta) and cancel() report consumed input.
 //
 // kind is "location" (key: form key, title: marker name, location: SkyUI clip index, discovered, faction:
 // "stormcloaks", "imperial", "contested" or none), "user" (key: player marker id, title: marker name) or
@@ -38,15 +38,13 @@ class nirnlab.map.MapMarkers
 	private static var LOCATION_HIT_RADIUS = 14;
 	private static var LOCATION_TYPE_END = 60;
 
-  /* PUBLIC VARIABLES */
-
-	public var markerPositions: Array;
-
   /* PRIVATE VARIABLES */
 
 	private var _menu: Object;
 	private var _pins: nirnlab.map.MarkerPins;
 	private var _card: nirnlab.map.MarkerCard;
+	private var _factionStates: Array;
+	private var _factionTicker: MovieClip;
 
 	private var _pressX: Number;
 	private var _pressY: Number;
@@ -60,18 +58,25 @@ class nirnlab.map.MapMarkers
 	public function MapMarkers(a_menu: Object)
 	{
 		this._menu = a_menu;
+		this._factionStates = [];
+		gfx.io.GameDelegate.addCallBack("NirnLab_Map_ShowCard", this, "showCard");
+		gfx.io.GameDelegate.addCallBack("NirnLab_Map_SetComments", this, "setComments");
+		gfx.io.GameDelegate.addCallBack("NirnLab_Map_RequestDone", this, "onRequestDone");
+		gfx.io.GameDelegate.addCallBack("NirnLab_Map_RequestFailed", this, "onRequestFailed");
+		gfx.io.GameDelegate.addCallBack("NirnLab_Map_SetPins", this, "setPins");
+		gfx.io.GameDelegate.addCallBack("NirnLab_Map_RefreshPins", this, "refreshPins");
+		gfx.io.GameDelegate.addCallBack("NirnLab_Map_SetFactionStates", this, "setFactionStates");
 	}
 
   /* PUBLIC FUNCTIONS */
 
-	public function init(a_config: Object)
+	public function initializeView(a_config: Object)
 	{
 		// The card's texts fall back to the game language (skyui.util.Translator); set before the card is built.
 		if (a_config.language != undefined)
 			skyui.util.Translator.setFallbackLanguage(a_config.language);
 		if (this._card == undefined) {
 			this._pins = new nirnlab.map.MarkerPins(_root);
-			this.markerPositions = this._pins.positions;
 			// The card stays above the pins.
 			var cardClip: MovieClip = _root.createEmptyMovieClip("NirnLabMarkerCard", _root.getNextHighestDepth());
 			this._card = new nirnlab.map.MarkerCard(cardClip, this._pins);
@@ -79,6 +84,9 @@ class nirnlab.map.MapMarkers
 		}
 		this._card.setConfig(a_config);
 		this._menu.setLocationFinderEnabled(a_config.locationFinder != false);
+		if (this._factionStates.length != 0)
+			this.setFactionStates([]);
+		return true;
 	}
 
 	public function showCard(a_card: Object)
@@ -101,14 +109,41 @@ class nirnlab.map.MapMarkers
 		this._card.onRequestFailed(a_request, a_reason);
 	}
 
-	public function setMarkers(a_markers: Array, a_hasDraft: Boolean)
+	public function setPins(a_markers: Array, a_hasDraft: Boolean)
 	{
 		this._pins.setMarkers(a_markers, a_hasDraft);
 	}
 
-	public function refreshMarkers()
+	public function refreshPins(a_positions: Array)
 	{
-		this._pins.refresh();
+		this._pins.refresh(a_positions);
+	}
+
+	public function setFactionStates(a_states: Array)
+	{
+		var active: Object = {};
+		var i: Number;
+		for (i = 0; i < a_states.length; i += 2)
+			active[a_states[i]] = true;
+
+		var markers: Array = this._menu._markerList;
+		for (i = 0; i < this._factionStates.length; i += 2) {
+			var index: Number = this._factionStates[i];
+			var marker: Map.MapMarker = markers[index];
+			if (!active[index] && marker != undefined)
+				marker.applyFactionColor(Map.MapMarker.FACTION_NEUTRAL, 1);
+		}
+		this._factionStates = a_states;
+		if (a_states.length == 0) {
+			this._factionTicker.removeMovieClip();
+			this._factionTicker = undefined;
+		} else {
+			if (this._factionTicker == undefined) {
+				this._factionTicker = _root.createEmptyMovieClip("NirnLabFactionTicker", _root.getNextHighestDepth());
+				this._factionTicker.onEnterFrame = mx.utils.Delegate.create(this, this.refreshFactionColors);
+			}
+			this.refreshFactionColors();
+		}
 	}
 
 	public function wheel(a_delta: Number)
@@ -176,6 +211,17 @@ class nirnlab.map.MapMarkers
 	}
 
   /* PRIVATE FUNCTIONS */
+
+	private function refreshFactionColors()
+	{
+		var markers: Array = this._menu._markerList;
+		var pulse: Number = 1 + 0.4 * (1 + Math.sin(getTimer() * 0.003));
+		for (var i: Number = 0; i < this._factionStates.length; i += 2) {
+			var marker: Map.MapMarker = markers[this._factionStates[i]];
+			if (marker != undefined && marker.markerType > 0 && marker.markerType < nirnlab.map.MapMarkers.LOCATION_TYPE_END)
+				marker.applyFactionColor(this._factionStates[i + 1], pulse);
+		}
+	}
 
 	private function onMouseMove()
 	{
