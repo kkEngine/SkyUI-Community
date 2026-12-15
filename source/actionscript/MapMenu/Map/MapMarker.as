@@ -21,7 +21,7 @@ class Map.MapMarker extends gfx.controls.Button
    static var MARKER_SCALE_MAX = 150;
    static var MARKER_ALPHA_MIN = 60;
    static var TWEEN_TIME = 0.2;
-   // Faction state values from NirnLab's FactionState.
+   // Faction state values from NirnLab's MarkerState.
    static var FACTION_NEUTRAL = 0;
    static var FACTION_STORMCLOAK = 1;
    static var FACTION_IMPERIAL = 2;
