@@ -73,17 +73,6 @@ class nirnlab.map.CommentFeed
 		return this._list.listHeight;
 	}
 
-	// Scrolls by lines; positive delta scrolls up.
-	public function scroll(a_delta: Number)
-	{
-		this._list.scrollPosition = Math.min(Math.max(this._list.scrollPosition - a_delta, 0), this._list.maxScrollPosition);
-	}
-
-	public function contains(a_x: Number, a_y: Number)
-	{
-		return this._list._visible && this._list.background.hitTest(a_x, a_y, true);
-	}
-
   /* PRIVATE FUNCTIONS */
 
 	private function createLine(a_name: String, a_depth: Number)

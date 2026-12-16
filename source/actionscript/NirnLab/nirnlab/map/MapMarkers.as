@@ -14,6 +14,8 @@
 //   NirnLab_Map_AddComment(request, key, text)
 //   NirnLab_Map_DeleteMarker(request, key)
 //   NirnLab_Map_TextInput(focused)                   a card field took or lost the keyboard
+//   NirnLab_Map_HoldWheel(held)                      the open card is under the cursor: the wheel comes to the
+//                                                    movie instead of zooming the map
 // Requests carry the view's request id; each is answered once with onRequestDone or onRequestFailed.
 //
 // Game -> view, GameDelegate callbacks:
@@ -24,7 +26,7 @@
 //   NirnLab_Map_RefreshPins(positions)              flat [shown, x, y] tuples per pin, then the draft
 //   NirnLab_Map_SetFactionStates(states)            flat [index, state] pairs for the tinted location markers
 // Direct calls to _root.WorldMap.nirnlabMarkers have return values. initializeView(config) confirms setup
-// ({maxNameLength, maxCommentLength, locationFinder, language}); wheel(delta) and cancel() report consumed input.
+// ({maxNameLength, maxCommentLength, locationFinder, language}); cancel() reports whether it took Escape.
 //
 // A card is {kind, key, title, location, discovered, faction, canDelete, comments};
 // kind is "location" (key: form key, title: marker name, location: SkyUI clip index, discovered, faction:
@@ -139,11 +141,6 @@ class nirnlab.map.MapMarkers
 			}
 			this.refreshFactionColors();
 		}
-	}
-
-	public function wheel(a_delta: Number)
-	{
-		return this._card != undefined && this._card.wheel(a_delta);
 	}
 
 	public function cancel()

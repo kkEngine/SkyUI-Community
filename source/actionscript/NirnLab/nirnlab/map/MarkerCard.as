@@ -72,6 +72,7 @@ class nirnlab.map.MarkerCard
 	// The request waiting for the game's answer.
 	private var _request: Number;
 	private var _nextRequest: Number = 0;
+	private var _holdsWheel: Boolean = false;
 
 	private var _anchor: MovieClip;
 	private var _point: Object;
@@ -257,7 +258,7 @@ class nirnlab.map.MarkerCard
 		this.showComments(a_data.comments);
 		this.layout();
 		var card: nirnlab.map.MarkerCard = this;
-		this._clip.onEnterFrame = function() { card.follow(); };
+		this._clip.onEnterFrame = function() { card.follow(); card.updateWheel(); };
 		this.follow();
 	}
 
@@ -265,17 +266,6 @@ class nirnlab.map.MarkerCard
 	{
 		if (this._kind != undefined && this._kind != nirnlab.map.MarkerCard.NEW && a_key == this._key)
 			this.showComments(a_comments);
-	}
-
-	// The map does not pass the wheel to its movie; the game asks the card first. Returns whether the
-	// card is under the cursor and takes the wheel (delta 0 only asks).
-	public function wheel(a_delta: Number)
-	{
-		if (!this._expanded || !this.underMouse())
-			return false;
-		if (a_delta != 0 && this._feed.contains(_root._xmouse, _root._ymouse))
-			this._feed.scroll(a_delta);
-		return true;
 	}
 
 	// a_result: {card} for a created marker, {removed: true} for a deleted one, {} for an added comment.
@@ -413,10 +403,22 @@ class nirnlab.map.MarkerCard
 			this.hide();
 	}
 
+	// The map zooms on the wheel and keeps it from the movie. While the open card is under the cursor the game
+	// passes the wheel on, and the comment feed scrolls itself.
+	private function updateWheel()
+	{
+		var hold: Boolean = this._expanded && this.underMouse();
+		if (hold != this._holdsWheel) {
+			this._holdsWheel = hold;
+			nirnlab.map.MapMarkers.callGame("NirnLab_Map_HoldWheel", [hold]);
+		}
+	}
+
 	private function hide()
 	{
 		delete this._clip.onEnterFrame;
 		this.setVisible(false);
+		this.updateWheel();
 		this._kind = undefined;
 		this._key = undefined;
 		this._location = undefined;
