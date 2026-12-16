@@ -51,6 +51,7 @@ class nirnlab.map.MapMarkers
 	private var _pressed: Boolean = false;
 	// The press opened another location's card: dragging the map from it closes the card again.
 	private var _openedOnPress: Boolean = false;
+	private var _hoverIndex: Number;
 
   /* INITIALIZATION */
 
@@ -179,9 +180,10 @@ class nirnlab.map.MapMarkers
 			}
 			return false;
 		}
+		var openCard: Boolean = this._card.isShown() && !this._card.isPreview();
 		if (this._card.isShown())
 			this._card.close();
-		else
+		if (!openCard)
 			this._card.placeDraft(x, y);
 		return false;
 	}
@@ -225,6 +227,21 @@ class nirnlab.map.MapMarkers
 			this._openedOnPress = false;
 			this._card.close();
 		}
+		if (this._pressed || !nirnlab.map.MapMarkers.isWorldMap() ||
+			(this._card.isOpen() && !this._card.isPreview()))
+			return;
+		var x: Number = _root._xmouse;
+		var y: Number = _root._ymouse;
+		var index: Number;
+		if (!_root.bottomBar.hitTest(x, y, true) && this._pins.markerAt(x, y) == undefined)
+			index = this.locationAt(x, y);
+		if (this._card.overPreview() || (index != undefined && this._card.showsLocation(index)))
+			return;
+		if (this._card.isPreview())
+			this._card.close();
+		if (index != undefined && index != this._hoverIndex)
+			this._card.previewLocation(index);
+		this._hoverIndex = index;
 	}
 
 	private function onMouseUp()

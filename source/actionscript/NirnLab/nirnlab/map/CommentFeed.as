@@ -6,19 +6,21 @@ class nirnlab.map.CommentFeed
 
 	private static var LINE_HEIGHT = 20;
 	private static var TEXT_COLOR = 0xEEE9DC;
-	private static var AUTHOR_COLOR = 0xD8B25A;
-	private static var EMPTY_COLOR = 0x9A9284;
+	private static var AUTHOR_COLOR = 0xC4CBC7;
+	private static var EMPTY_COLOR = 0xADB6B1;
 
   /* PRIVATE VARIABLES */
 
 	private var _list: MovieClip;
 	private var _measure: TextField;
 	private var _lineWidth: Number;
+	private var _maxHeight: Number;
 
   /* INITIALIZATION */
 
 	public function CommentFeed(a_parent: MovieClip, a_depth: Number, a_x: Number, a_y: Number, a_width: Number, a_height: Number)
 	{
+		this._maxHeight = a_height;
 		// The list sizes itself from entryHeight in its constructor and attaches entryRenderer clips from the
 		// library, which has no entry for this feed: the lines are built here.
 		this._list = a_parent.attachMovie("ScrollingList", "feed", a_depth,
@@ -38,12 +40,18 @@ class nirnlab.map.CommentFeed
 
 		a_parent.createTextField("feedMeasure", a_depth + 1, 0, 0, this._lineWidth, nirnlab.map.CommentFeed.LINE_HEIGHT);
 		this._measure = a_parent.feedMeasure;
-		this._measure.setNewTextFormat(new TextFormat("$EverywhereFont", 17));
+		this._measure.setNewTextFormat(new TextFormat("$CClub_Font", 14));
 		this._measure.noTranslate = true;
 		this._measure._visible = false;
 	}
 
   /* PUBLIC FUNCTIONS */
+
+	public function setLayout(a_visible: Boolean, a_y: Number)
+	{
+		this._list._visible = a_visible;
+		this._list._y = a_y;
+	}
 
 	// a_comments: [{author, text}], oldest first. Shows the newest at the bottom.
 	public function setComments(a_comments: Array, a_emptyText: String, a_unknownAuthor: String)
@@ -59,8 +67,10 @@ class nirnlab.map.CommentFeed
 		}
 		if (lines.length == 0)
 			lines.push({text: a_emptyText, color: nirnlab.map.CommentFeed.EMPTY_COLOR});
+		this._list.listHeight = Math.min(this._maxHeight, lines.length * nirnlab.map.CommentFeed.LINE_HEIGHT);
 		this._list.InvalidateData();
 		this._list.scrollPosition = this._list.maxScrollPosition;
+		return this._list.listHeight;
 	}
 
 	// Scrolls by lines; positive delta scrolls up.
@@ -71,7 +81,7 @@ class nirnlab.map.CommentFeed
 
 	public function contains(a_x: Number, a_y: Number)
 	{
-		return this._list.background.hitTest(a_x, a_y, true);
+		return this._list._visible && this._list.background.hitTest(a_x, a_y, true);
 	}
 
   /* PRIVATE FUNCTIONS */
@@ -79,7 +89,8 @@ class nirnlab.map.CommentFeed
 	private function createLine(a_name: String, a_depth: Number)
 	{
 		var line: MovieClip = this._list.createEmptyMovieClip(a_name, a_depth);
-		var text: TextField = nirnlab.map.MarkerCard.addText(line, "textField", 1, 0, 0, this._lineWidth, nirnlab.map.CommentFeed.LINE_HEIGHT, 17);
+		var text: TextField = nirnlab.map.MarkerCard.addText(line, "textField", 1, 0, 0, this._lineWidth,
+			nirnlab.map.CommentFeed.LINE_HEIGHT, 14, "$CClub_Font");
 		line.initialize = function() {};
 		line.setEntry = function(a_entry: Object)
 		{
