@@ -551,6 +551,7 @@ Add_SWF(map
     map.swf
     map.xml
     Common/skyui/defines/Input.as
+    Common/skyui/util/Translator.as
     Common/skyui/filter {
         NameFilter.as
         SortFilter.as
@@ -562,6 +563,12 @@ Add_SWF(map
         MapMarker.as
         MapMenu.as
         MarkerDescription.as
+    }
+    NirnLab/nirnlab/map {
+        CommentFeed.as
+        MapMarkers.as
+        MarkerCard.as
+        MarkerPins.as
     }
 )
 

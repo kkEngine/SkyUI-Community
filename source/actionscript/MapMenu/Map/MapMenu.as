@@ -24,6 +24,8 @@ class Map.MapMenu
    var _selectedMarker;
    var _setDestControls;
    var _zoomControls;
+   // NirnLab's player markers and marker card (nirnlab.map.MapMarkers), world map only.
+   var nirnlabMarkers;
    static var REFRESH_SHOW = 0;
    static var REFRESH_X = 1;
    static var REFRESH_Y = 2;
@@ -38,6 +40,7 @@ class Map.MapMenu
    var _mapWidth = 0;
    var _mapHeight = 0;
    var bPCControlsReady = true;
+   var _locationFinderEnabled = true;
    function MapMenu(a_mapMovie)
    {
       this._mapMovie = a_mapMovie != undefined ? a_mapMovie : _root;
@@ -60,6 +63,10 @@ class Map.MapMenu
       this.MarkerDescriptionObj = this._markerDescriptionHolder.Description;
       Stage.addListener(this);
       this.initialize();
+      if(this._mapMovie == _root)
+      {
+         this.nirnlabMarkers = new nirnlab.map.MapMarkers(this);
+      }
    }
    function InitExtensions()
    {
@@ -287,6 +294,10 @@ class Map.MapMenu
    }
    function onMouseDown()
    {
+      if(this.nirnlabMarkers.onMapPress())
+      {
+         return undefined;
+      }
       if(this._bottomBar.hitTest(_root._xmouse,_root._ymouse))
       {
          return undefined;
@@ -317,6 +328,19 @@ class Map.MapMenu
       var marginBottomBar = 12;
       this._bottomBar._y += Stage.safeRect.y + marginBottomBar;
    }
+   // NirnLab takes Find Location out of the map: the button, the F key and LocalMap's prompt.
+   function setLocationFinderEnabled(a_bEnabled)
+   {
+      if(this._locationFinderEnabled == a_bEnabled)
+      {
+         return undefined;
+      }
+      this._locationFinderEnabled = a_bEnabled;
+      if(this._bottomBar != undefined && this._platform != undefined)
+      {
+         this.createButtons(this._platform != Shared.ButtonChange.PLATFORM_PC);
+      }
+   }
    function createButtons(a_bGamepad)
    {
       var _loc2_ = this._bottomBar.buttonPanel;
@@ -338,7 +362,7 @@ class Map.MapMenu
       this._findLocButton.disabled = a_bGamepad;
       // Keyboard/mouse: always shown, as in 5.x. Gamepad: shown only with SKSE, which handles its hotkey (handleInput).
       // LocalMap re-shows the prompt on state changes from this flag (the button stays disabled on gamepad).
-      var bFindLoc = !a_bGamepad || skse.version != undefined;
+      var bFindLoc = (!a_bGamepad || skse.version != undefined) && this._locationFinderEnabled;
       this._findLocButton.visible = bFindLoc;
       if(this.LocalMapMenu != undefined)
       {

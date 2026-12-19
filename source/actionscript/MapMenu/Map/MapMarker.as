@@ -21,12 +21,21 @@ class Map.MapMarker extends gfx.controls.Button
    static var MARKER_SCALE_MAX = 150;
    static var MARKER_ALPHA_MIN = 60;
    static var TWEEN_TIME = 0.2;
+   // Faction state values from NirnLab's MarkerState.
+   static var FACTION_NEUTRAL = 0;
+   static var FACTION_STORMCLOAK = 1;
+   static var FACTION_IMPERIAL = 2;
+   static var FACTION_CONTESTED_STORMCLOAK = 3;
+   static var FACTION_CONTESTED_IMPERIAL = 4;
    static var topDepth = 0;
    var index = -1;
    var _fadingIn = false;
    var _fadingOut = false;
    var iconFrame = 1;
    var _iconName = "";
+   var _factionIcon: MovieClip;
+   var _factionColor: Color;
+   var _factionState: Number;
    function MapMarker()
    {
       super();
@@ -211,8 +220,46 @@ class Map.MapMarker extends gfx.controls.Button
    {
       this.setState("out");
    }
+   function applyFactionColor(a_state: Number, a_pulse: Number)
+   {
+      var icon: MovieClip = this.IconClip.iconHolder.icon;
+      if(icon == undefined)
+      {
+         return;
+      }
+      var contested: Boolean = a_state == Map.MapMarker.FACTION_CONTESTED_STORMCLOAK || a_state == Map.MapMarker.FACTION_CONTESTED_IMPERIAL;
+      if(!contested && a_state == this._factionState && icon == this._factionIcon)
+      {
+         return;
+      }
+      if(icon != this._factionIcon)
+      {
+         this._factionIcon = icon;
+         this._factionColor = new Color(icon);
+      }
+      var stormcloak: Boolean = a_state == Map.MapMarker.FACTION_STORMCLOAK || a_state == Map.MapMarker.FACTION_CONTESTED_STORMCLOAK;
+      var imperial: Boolean = a_state == Map.MapMarker.FACTION_IMPERIAL || a_state == Map.MapMarker.FACTION_CONTESTED_IMPERIAL;
+      var brightness: Number = contested ? a_pulse : 1;
+      var red: Number = (stormcloak ? 30 : 100) * brightness;
+      var green: Number = (stormcloak || imperial ? 30 : 100) * brightness;
+      var blue: Number = (imperial ? 30 : 100) * brightness;
+      // Preserve alpha and offsets. SkyUI animates the enclosing IconClip when hovered.
+      var transform: Object = this._factionColor.getTransform();
+      if(Math.abs(transform.ra - red) > 0.001 || Math.abs(transform.ga - green) > 0.001 || Math.abs(transform.ba - blue) > 0.001)
+      {
+         transform.ra = red;
+         transform.ga = green;
+         transform.ba = blue;
+         this._factionColor.setTransform(transform);
+      }
+      this._factionState = a_state;
+   }
    function MarkerClick()
    {
+      if(_root.WorldMap.nirnlabMarkers.onMarkerClick(this.index))
+      {
+         return undefined;
+      }
       gfx.io.GameDelegate.call("MarkerClick",[this.index]);
    }
 }
